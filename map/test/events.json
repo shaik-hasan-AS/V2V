@@ -1,1 +1,178 @@
-[]
+[
+  {
+    "id": "haz-mtg4ejw8",
+    "type": "speed_bump",
+    "title": "Dangerous Speed Bump",
+    "description": "Reported by car_9hsnit at 11:35:54 PM",
+    "lat": 12.841582055169043,
+    "lng": 80.15224912009798,
+    "severity": "medium",
+    "created_at": 1788113154.1165967,
+    "created_by": "car_9hsnit",
+    "confirmations": [
+      "car_9hsnit"
+    ],
+    "dismissals": [],
+    "active": true
+  },
+  {
+    "id": "haz-mtg4en2o",
+    "type": "pothole",
+    "title": "Severe Pothole",
+    "description": "Reported by car_9hsnit at 11:35:58 PM",
+    "lat": 12.841671491574408,
+    "lng": 80.15217183828996,
+    "severity": "high",
+    "created_at": 1788113158.2248898,
+    "created_by": "car_9hsnit",
+    "confirmations": [
+      "car_9hsnit"
+    ],
+    "dismissals": [],
+    "active": true
+  },
+  {
+    "id": "haz-mtg4eodk",
+    "type": "roadblock",
+    "title": "Road Closed / Barricade",
+    "description": "Reported by car_9hsnit at 11:35:59 PM",
+    "lat": 12.841645786253403,
+    "lng": 80.15224815921563,
+    "severity": "high",
+    "created_at": 1788113159.9132984,
+    "created_by": "car_9hsnit",
+    "confirmations": [
+      "car_9hsnit"
+    ],
+    "dismissals": [],
+    "active": true
+  },
+  {
+    "id": "haz-mtg4ep5l",
+    "type": "traffic",
+    "title": "Heavy Traffic Jam",
+    "description": "Reported by car_9hsnit at 11:36:00 PM",
+    "lat": 12.841605245541693,
+    "lng": 80.15223716295566,
+    "severity": "medium",
+    "created_at": 1788113160.9216156,
+    "created_by": "car_9hsnit",
+    "confirmations": [
+      "car_9hsnit"
+    ],
+    "dismissals": [],
+    "active": true
+  },
+  {
+    "id": "haz-mtg4romu",
+    "type": "pothole",
+    "title": "Severe Pothole",
+    "description": "Reported by car_2uityx at 11:46:06 PM",
+    "lat": 12.800226155264227,
+    "lng": 80.22349650300312,
+    "severity": "high",
+    "created_at": 1788113766.7822883,
+    "created_by": "car_2uityx",
+    "confirmations": [
+      "car_2uityx"
+    ],
+    "dismissals": [],
+    "active": true
+  },
+  {
+    "id": "haz-mtg4ruzx",
+    "type": "speed_bump",
+    "title": "Dangerous Speed Bump",
+    "description": "Reported by car_2uityx at 11:46:15 PM",
+    "lat": 12.79883643134389,
+    "lng": 80.22335254248921,
+    "severity": "medium",
+    "created_at": 1788113775.0221186,
+    "created_by": "car_2uityx",
+    "confirmations": [
+      "car_2uityx"
+    ],
+    "dismissals": [],
+    "active": true
+  },
+  {
+    "id": "haz-mtg4rxut",
+    "type": "roadblock",
+    "title": "Road Closed / Barricade",
+    "description": "Reported by car_2uityx at 11:46:18 PM",
+    "lat": 12.798144378935516,
+    "lng": 80.22336109868388,
+    "severity": "high",
+    "created_at": 1788113778.7261415,
+    "created_by": "car_2uityx",
+    "confirmations": [
+      "car_2uityx"
+    ],
+    "dismissals": [],
+    "active": true
+  },
+  {
+    "id": "haz-mtg50ezt",
+    "type": "pothole",
+    "title": "Severe Pothole",
+    "description": "Reported by car_2uityx at 11:52:54 PM",
+    "lat": 12.796240208817766,
+    "lng": 80.22299996594447,
+    "severity": "high",
+    "created_at": 1788114174.185947,
+    "created_by": "car_2uityx",
+    "confirmations": [
+      "car_2uityx"
+    ],
+    "dismissals": [],
+    "active": true
+  },
+  {
+    "id": "haz-mtg53t4i",
+    "type": "pothole",
+    "title": "Severe Pothole",
+    "description": "Reported by car_2uityx at 11:55:32 PM",
+    "lat": 12.834398582036206,
+    "lng": 80.15768532908248,
+    "severity": "high",
+    "created_at": 1788114332.4670017,
+    "created_by": "car_2uityx",
+    "confirmations": [],
+    "dismissals": [
+      "car_2uityx"
+    ],
+    "active": true
+  },
+  {
+    "id": "haz-mtg53w9m",
+    "type": "speed_bump",
+    "title": "Dangerous Speed Bump",
+    "description": "Reported by car_2uityx at 11:55:36 PM",
+    "lat": 12.832796450318646,
+    "lng": 80.15948109852783,
+    "severity": "medium",
+    "created_at": 1788114336.5392828,
+    "created_by": "car_2uityx",
+    "confirmations": [],
+    "dismissals": [
+      "car_2uityx"
+    ],
+    "active": true
+  },
+  {
+    "id": "haz-mtg53xzf",
+    "type": "traffic",
+    "title": "Heavy Traffic Jam",
+    "description": "Reported by car_2uityx at 11:55:38 PM",
+    "lat": 12.831931480571912,
+    "lng": 80.16039410387373,
+    "severity": "medium",
+    "created_at": 1788114338.7634318,
+    "created_by": "car_2uityx",
+    "confirmations": [
+      "car_2uityx"
+    ],
+    "dismissals": [],
+    "active": true
+  }
+]

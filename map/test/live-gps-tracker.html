@@ -8,6 +8,8 @@
     <!-- Leaflet Core CSS & JS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet Rotate -->
+    <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
 
     <!-- Leaflet Routing Machine CSS & JS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
@@ -493,9 +495,99 @@
             z-index: 4000;
             display: none;
         }
+
+        /* API-Free Dark Map Filter */
+        .dark-map-tiles {
+            filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+        }
+
+        /* Scenario Tab Styles */
+        .scenario-tabs { display:flex; gap:4px; margin-bottom:10px; }
+        .scenario-tab {
+            flex:1; padding:6px 4px; border:1px solid var(--card-border);
+            background:rgba(255,255,255,0.05); color:var(--text-muted);
+            border-radius:8px; font-size:11px; font-weight:700; cursor:pointer;
+            text-align:center; transition:all 0.2s;
+        }
+        .scenario-tab.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+        .scenario-pane { display:none; flex-direction:column; gap:8px; }
+        .scenario-pane.active { display:flex; }
+        .scenario-desc { font-size:11px; color:var(--text-muted); line-height:1.5; margin-bottom:4px; }
+        .scenario-launch { 
+            padding:9px; border-radius:8px; font-size:12px; font-weight:800;
+            cursor:pointer; border:none; color:white; transition:all 0.2s;
+            display:flex; align-items:center; justify-content:center; gap:6px;
+        }
+        .scenario-launch.active-scenario { animation: scenarioPulse 1.5s infinite alternate; }
+        @keyframes scenarioPulse {
+            0% { filter: brightness(1); box-shadow: 0 0 0 rgba(59,130,246,0); }
+            100% { filter: brightness(1.15); box-shadow: 0 0 12px rgba(59,130,246,0.6); }
+        }
+        .speed-row { display:flex; justify-content:space-between; align-items:center; }
+        .speed-input {
+            width:58px; background:#0f172a; border:1px solid var(--card-border);
+            color:white; padding:4px 6px; border-radius:6px; font-size:11px; font-weight:700;
+        }
+
+        /* Crash Ahead Banner */
+        #crash-ahead-banner {
+            position: absolute; top: 75px; left: 50%; transform: translateX(-50%);
+            z-index: 1550; display: none; align-items: center; gap: 12px;
+            background: linear-gradient(135deg, #d97706, #92400e);
+            border: 2px solid #fef3c7; padding: 13px 26px; border-radius: 32px;
+            box-shadow: 0 0 30px rgba(217, 119, 6, 0.8);
+            animation: crashPulse 0.8s infinite alternate;
+        }
+        @keyframes crashPulse {
+            0% { transform: translateX(-50%) scale(1); }
+            100% { transform: translateX(-50%) scale(1.03); }
+        }
+
+        /* Right-click Context Menu */
+        #map-context-menu {
+            position: fixed; z-index: 5000; background: #1e293b;
+            border: 1px solid var(--card-border); border-radius: 10px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.6); padding: 6px 0;
+            min-width: 190px; display: none;
+        }
+        .ctx-item {
+            padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+            color: var(--text-main); display:flex; align-items:center; gap:8px;
+            transition: background 0.15s;
+        }
+        .ctx-item:hover { background: rgba(59,130,246,0.2); }
+        .ctx-sep { height:1px; background: var(--card-border); margin: 4px 0; }
+
+        /* Locate Me Button */
+        #locate-me-btn {
+            position: absolute; bottom: 90px; left: 18px; z-index: 1000;
+            width: 44px; height: 44px; border-radius: 12px;
+            background: var(--card-bg); backdrop-filter: blur(14px);
+            border: 1px solid var(--card-border);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            font-size: 20px; cursor: pointer; display:flex;
+            align-items:center; justify-content:center; transition: all 0.2s;
+        }
+        #locate-me-btn:hover { background: var(--primary); transform: scale(1.08); }
+
+        /* Directions Steps Panel */
+        #directions-panel {
+            margin-top:8px; max-height:140px; overflow-y:auto;
+            background:rgba(15,23,42,0.6); border-radius:8px;
+            border:1px solid var(--card-border); display:none;
+        }
+        .dir-step {
+            padding:6px 10px; font-size:11px; border-bottom:1px solid rgba(255,255,255,0.05);
+            display:flex; align-items:flex-start; gap:8px; line-height:1.4;
+        }
+        .dir-step:last-child { border-bottom:none; }
+        .dir-step.active-step { background:rgba(59,130,246,0.2); color:#60a5fa; font-weight:700; }
     </style>
 </head>
 <body>
+
+    <!-- Route Progress Bar -->
+    <div id="route-progress-bar" style="position:fixed; top:0; left:0; height:4px; background:var(--success); width:0%; z-index:9999; transition:width 0.2s;"></div>
 
     <!-- Real-time Top HUD Bar -->
     <div id="top-hud" class="glass-panel">
@@ -522,6 +614,11 @@
         <div class="hud-stat">
             <span class="hud-label">Hazards</span>
             <span class="hud-value" id="hud-hazards-count" style="color:var(--accent-bump);">0</span>
+        </div>
+        <div class="hud-divider" id="route-stat-divider" style="display:none;"></div>
+        <div class="hud-stat" id="route-stat-container" style="display:none;">
+            <span class="hud-label" style="color:var(--success);">Navigation</span>
+            <span class="hud-value" id="hud-route-info" style="color:var(--success); font-size:14px;">--</span>
         </div>
     </div>
 
@@ -570,6 +667,8 @@
                 <button class="btn-sm btn-danger" style="flex:1;" onclick="clearRoute()">Clear</button>
             </div>
             <div id="route-status" style="font-size:11px; color:var(--text-muted); margin-top:6px;"></div>
+            <!-- Turn-by-turn directions -->
+            <div id="directions-panel"></div>
         </div>
     </div>
 
@@ -602,27 +701,60 @@
         </button>
     </div>
 
-    <!-- Built-in Simulation Panel (Test Emergency Behind / Ahead & Drive) -->
+    <!-- V2V Scenario Simulator Panel (Tabbed) -->
     <div id="sim-drawer" class="glass-panel">
         <div style="font-size:12px; font-weight:700; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
-            <span>🚑 Emergency V2V Simulator</span>
+            <span>🚗 V2V Scenarios</span>
             <span id="sim-indicator" style="font-size:10px; color:#10b981;">READY</span>
         </div>
-        <div style="display:flex; flex-direction:column; gap:6px;">
-            <button class="btn-sm btn-danger" style="background:linear-gradient(135deg,#dc2626,#2563eb); color:white; font-size:11px; font-weight:bold;" onclick="spawnAmbulanceBehind()">
-                🚨 Spawn Ambulance Behind (Strobe Red/Blue)
-            </button>
-            <button class="btn-sm btn-secondary" style="font-size:11px; font-weight:bold;" onclick="overtakeAndPass()">
-                💨 Ambulance Overtakes & Passes (Turn Plain Red)
-            </button>
-            <button id="sim-drive-btn" class="btn-sm btn-primary" style="font-size:11px;" onclick="toggleSimulatedDrive()">
-                🚗 Start Test Drive
-            </button>
-            <button class="btn-sm btn-secondary" style="font-size:11px;" onclick="simulateCommunityNoVotes()">
-                👥 Mock 3 "NO" Hazard Votes
-            </button>
+        <div class="scenario-tabs">
+            <div class="scenario-tab active" id="tab-drive" onclick="switchTab('drive')">🗺 Drive</div>
+            <div class="scenario-tab" id="tab-ambulance" onclick="switchTab('ambulance')">🚨 Ambul.</div>
+            <div class="scenario-tab" id="tab-crash" onclick="switchTab('crash')">💥 Crash</div>
+            <div class="scenario-tab" id="tab-tools" onclick="switchTab('tools')">🔧 Tools</div>
+        </div>
+        <div class="scenario-pane active" id="pane-drive">
+            <div class="scenario-desc">Simulate your vehicle driving a real road route. Set a route via Navigation panel first.</div>
+            <div class="speed-row"><label style="font-size:11px;font-weight:700;color:var(--text-muted);">Speed (km/h):</label><input type="number" id="sim-speed-input" class="speed-input" value="45" min="1" max="250"/></div>
+            <button id="sim-drive-btn" class="scenario-launch" style="background:var(--primary);" onclick="toggleSimulatedDrive()">&#9654; Start Drive</button>
+        </div>
+        <div class="scenario-pane" id="pane-ambulance">
+            <div class="scenario-desc">An ambulance spawns behind you on the route and chases at higher speed &mdash; then overtakes with full siren.</div>
+            <div class="speed-row"><label style="font-size:11px;font-weight:700;color:var(--text-muted);">Car speed (km/h):</label><input type="number" id="amb-car-speed" class="speed-input" value="40" min="1" max="200"/></div>
+            <div class="speed-row"><label style="font-size:11px;font-weight:700;color:var(--text-muted);">Ambulance (km/h):</label><input type="number" id="amb-amb-speed" class="speed-input" value="90" min="1" max="250"/></div>
+            <button id="amb-launch-btn" class="scenario-launch" style="background:linear-gradient(135deg,#dc2626,#2563eb);" onclick="toggleAmbulanceScenario()">&#9654; Launch Scenario</button>
+        </div>
+        <div class="scenario-pane" id="pane-crash">
+            <div class="scenario-desc">A crashed vehicle sits ~600m ahead on your route. You'll get a V2V alert at 200m proximity.</div>
+            <div class="speed-row"><label style="font-size:11px;font-weight:700;color:var(--text-muted);">Speed (km/h):</label><input type="number" id="crash-car-speed" class="speed-input" value="50" min="1" max="200"/></div>
+            <button id="crash-launch-btn" class="scenario-launch" style="background:linear-gradient(135deg,#d97706,#dc2626);" onclick="toggleCrashScenario()">&#9654; Launch Scenario</button>
+        </div>
+        <div class="scenario-pane" id="pane-tools">
+            <div class="scenario-desc">Utility actions for testing community V2V features.</div>
+            <button class="btn-sm btn-secondary" style="font-size:11px;" onclick="simulateCommunityNoVotes()">&#128101; Mock 3 "NO" Hazard Votes</button>
+            <button class="btn-sm btn-danger" style="font-size:11px; margin-top:8px;" onclick="resetMap()">🧹 Reset Map & Clear Scenarios</button>
         </div>
     </div>
+
+    <!-- Crash Ahead Banner -->
+    <div id="crash-ahead-banner">
+        <span style="font-size:24px;">💥</span>
+        <div>
+            <div style="font-weight:800; font-size:14px; color:#fff;">COLLISION DETECTED AHEAD!</div>
+            <div id="crash-banner-desc" style="font-size:12px; color:#fef3c7;">Crashed vehicle ahead. Reduce speed!</div>
+        </div>
+    </div>
+
+    <!-- Right-click Context Menu -->
+    <div id="map-context-menu">
+        <div class="ctx-item" onclick="ctxSetStart()">📍 Set as Start</div>
+        <div class="ctx-item" onclick="ctxSetDest()">🏁 Set as Destination</div>
+        <div class="ctx-sep"></div>
+        <div class="ctx-item" onclick="ctxDropHazard()">⚠️ Drop Hazard Pin Here</div>
+    </div>
+
+    <!-- Locate Me Button -->
+    <button id="locate-me-btn" onclick="locateMe()" title="My Location">📍</button>
 
     <!-- Toast Notification -->
     <div id="toast"></div>
@@ -790,15 +922,38 @@
         var defaultCoords = [12.8406, 80.1534];
         var map = L.map('map', {
             zoomControl: false,
-            attributionControl: true
+            attributionControl: true,
+            rotate: true,
+            bearing: 0
         }).setView(defaultCoords, 16);
 
         L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        var osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
-            attribution: '&copy; OpenStreetMap contributors | V2V Multi-Vehicle & Emergency Fleet'
-        }).addTo(map);
+            attribution: '&copy; OpenStreetMap contributors'
+        });
+
+        // Use standard OSM but apply a CSS filter for dark mode (no API key needed!)
+        var darkOsmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors',
+            className: 'dark-map-tiles'
+        });
+
+        var satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 19,
+            attribution: 'Tiles &copy; Esri'
+        });
+
+        darkOsmLayer.addTo(map);
+
+        var baseMaps = {
+            "Dark Mode (OSM)": darkOsmLayer,
+            "Satellite": satelliteLayer,
+            "Light Mode (OSM)": osmLayer
+        };
+        L.control.layers(baseMaps, null, {position: 'topright'}).addTo(map);
 
         var vehicleColors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4'];
         function getVehicleColor(vId) {
@@ -859,7 +1014,10 @@
             if (vId === myPrimaryVehicleId || Object.keys(vehiclesMap).length === 1) {
                 updateTelemetryHUD(vData);
                 checkHazardProximities(pos);
-                if (isFollowing) map.panTo(pos, { animate: false });
+                if (isFollowing) {
+                    panToLookAhead(pos, vData.heading);
+                    renderVehicleMarker(vId, vData); // Resync marker rotation with new map bearing
+                }
             }
 
             updateVehiclesCountHUD();
@@ -987,7 +1145,8 @@
 
             var arrowEl = document.getElementById(`arrow-${vId}`);
             if (arrowEl && typeof entry.heading === 'number') {
-                arrowEl.style.transform = `rotate(${entry.heading}deg)`;
+                var currentBearing = map.getBearing ? map.getBearing() : 0;
+                arrowEl.style.transform = `rotate(${entry.heading + currentBearing}deg)`;
             }
         }
 
@@ -1005,7 +1164,9 @@
             routeWhileDragging: false,
             showAlternatives: false,
             addWaypoints: false,
-            fitSelectedRoutes: true
+            fitSelectedRoutes: true,
+            show: false, // Hides the default itinerary UI panel
+            createMarker: function() { return null; } // Hides default green/red waypoint markers
         }).addTo(map);
 
         // 4. Acoustic Synthesizer (Warning Beeps & Emergency Siren)
@@ -1412,16 +1573,40 @@
                 btn.innerText = '📍 Following';
                 btn.style.background = '#2563eb';
                 if (myPrimaryVehicleId && vehiclesMap[myPrimaryVehicleId]) {
-                    map.panTo(vehiclesMap[myPrimaryVehicleId].pos);
+                    var v = vehiclesMap[myPrimaryVehicleId];
+                    panToLookAhead(v.pos, v.heading);
                 }
             } else {
                 btn.innerText = '📍 Follow Car';
                 btn.style.background = '#475569';
+                if (map.setBearing) map.setBearing(0);
             }
         }
+        function panToLookAhead(pos, heading) {
+            if (heading !== undefined && heading !== null) {
+                var dist = map.getSize().y * 0.25; // Shift center 25% of screen height ahead
+                var rad = heading * Math.PI / 180;
+                var pt = map.project(pos, map.getZoom());
+                var targetPt = L.point(
+                    pt.x + (dist * Math.sin(rad)),
+                    pt.y - (dist * Math.cos(rad))
+                );
+                var targetLatLng = map.unproject(targetPt, map.getZoom());
+                
+                // Actual Heading Up rotation (negative to rotate map opposite of heading)
+                if (map.setBearing) {
+                    map.setBearing(-heading);
+                }
+                map.panTo(targetLatLng, { animate: false });
+            } else {
+                map.panTo(pos, { animate: false });
+            }
+        }
+
         function centerVehicle() {
             if (myPrimaryVehicleId && vehiclesMap[myPrimaryVehicleId]) {
-                map.setView(vehiclesMap[myPrimaryVehicleId].pos, 17);
+                var v = vehiclesMap[myPrimaryVehicleId];
+                panToLookAhead(v.pos, v.heading);
                 isFollowing = true;
                 document.getElementById('follow-btn').innerText = '📍 Following';
                 document.getElementById('follow-btn').style.background = '#2563eb';
@@ -1431,6 +1616,7 @@
             isFollowing = false;
             document.getElementById('follow-btn').innerText = '📍 Follow Car';
             document.getElementById('follow-btn').style.background = '#475569';
+            if (map.setBearing) map.setBearing(0);
         });
 
         // 11. EMERGENCY SIMULATION ENGINES (Behind vs Passed Demonstrations)
@@ -1526,50 +1712,147 @@
         var isSimulating = false;
         var simTimer = null;
         var simAngle = 0;
+        
+        var simCurrentRoutePoint = 0;
+        var simCurrentDistanceInSegment = 0;
+        var simCurrentLatLng = null;
+        var simTotalTraveledMeters = 0;
 
         function toggleSimulatedDrive() {
             var btn = document.getElementById('sim-drive-btn');
             if (isSimulating) {
                 clearInterval(simTimer);
                 isSimulating = false;
-                btn.innerText = '🚗 Start Test Drive';
-                btn.className = 'btn-sm btn-primary';
+                btn.innerHTML = '&#9654; Start Drive';
+                btn.style.background = 'var(--primary)';
                 document.getElementById('sim-indicator').innerText = 'READY';
                 document.getElementById('sim-indicator').style.color = '#10b981';
+                
+                document.getElementById('route-stat-divider').style.display = 'none';
+                document.getElementById('route-stat-container').style.display = 'none';
+                document.getElementById('route-progress-bar').style.width = '0%';
             } else {
+                if (isAmbScenario) toggleAmbulanceScenario();
+                if (isCrashScenario) toggleCrashScenario();
+                
                 isSimulating = true;
-                btn.innerText = '⏹️ Stop Drive';
-                btn.className = 'btn-sm btn-danger';
+                btn.innerHTML = '&#9209; Stop Drive';
+                btn.style.background = '#dc2626';
                 document.getElementById('sim-indicator').innerText = 'DRIVING';
                 document.getElementById('sim-indicator').style.color = '#f59e0b';
 
-                var centerLat = 12.8420;
-                var centerLng = 80.1545;
-                var radius = 0.0018;
+                if (window.simulatedRouteCoords && window.simulatedRouteCoords.length > 0) {
+                    simCurrentRoutePoint = 0;
+                    simCurrentDistanceInSegment = 0;
+                    simTotalTraveledMeters = 0;
+                    simCurrentLatLng = L.latLng(window.simulatedRouteCoords[0]);
 
-                simTimer = setInterval(function() {
-                    simAngle += 0.04;
-                    var lat = centerLat + radius * Math.sin(simAngle);
-                    var lng = centerLng + radius * Math.cos(simAngle) * 1.3;
-                    var heading = ((simAngle + Math.PI/2) * 180 / Math.PI) % 360;
+                    simTimer = setInterval(function() {
+                        var simTargetSpeed = parseFloat(document.getElementById('sim-speed-input').value) || 45.0;
+                        var distanceToTravelMeters = (simTargetSpeed * 1000 / 3600) * 0.25; // 250ms tick
 
-                    var simGpsData = {
-                        vehicle_id: 'MY_CAR',
-                        lat: lat,
-                        lng: lng,
-                        heading: heading,
-                        speed: 45.0 + Math.sin(simAngle * 3) * 5,
-                        sats: 11,
-                        status: 'SIMULATING'
-                    };
+                        while (distanceToTravelMeters > 0 && simCurrentRoutePoint < window.simulatedRouteCoords.length - 1) {
+                            var p1 = L.latLng(window.simulatedRouteCoords[simCurrentRoutePoint]);
+                            var p2 = L.latLng(window.simulatedRouteCoords[simCurrentRoutePoint + 1]);
+                            var segDist = p1.distanceTo(p2);
+                            
+                            var remainingInSegment = segDist - simCurrentDistanceInSegment;
+                            if (distanceToTravelMeters >= remainingInSegment) {
+                                simTotalTraveledMeters += remainingInSegment;
+                                distanceToTravelMeters -= remainingInSegment;
+                                simCurrentRoutePoint++;
+                                simCurrentDistanceInSegment = 0;
+                                simCurrentLatLng = L.latLng(window.simulatedRouteCoords[simCurrentRoutePoint]);
+                            } else {
+                                simTotalTraveledMeters += distanceToTravelMeters;
+                                simCurrentDistanceInSegment += distanceToTravelMeters;
+                                var fraction = segDist > 0 ? simCurrentDistanceInSegment / segDist : 0;
+                                var lat = p1.lat + (p2.lat - p1.lat) * fraction;
+                                var lng = p1.lng + (p2.lng - p1.lng) * fraction;
+                                simCurrentLatLng = L.latLng(lat, lng);
+                                distanceToTravelMeters = 0;
+                            }
+                        }
+                        
+                        var remainingTotal = Math.max(0, (window.simulatedRouteTotalDistance || 1000) - simTotalTraveledMeters);
+                        var etaMinutes = Math.ceil((remainingTotal / (simTargetSpeed * 1000 / 60)) || 0);
+                        var distKm = (remainingTotal / 1000).toFixed(1);
+                        
+                        document.getElementById('route-stat-divider').style.display = 'block';
+                        document.getElementById('route-stat-container').style.display = 'flex';
+                        document.getElementById('hud-route-info').innerText = `${distKm} km | ${etaMinutes} min`;
+                        
+                        var progressPercent = Math.min(100, (simTotalTraveledMeters / (window.simulatedRouteTotalDistance || 1000)) * 100);
+                        document.getElementById('route-progress-bar').style.width = progressPercent + '%';
 
-                    if (socket && socket.readyState === WebSocket.OPEN) {
-                        socket.send(JSON.stringify({
-                            action: 'sim_gps',
-                            data: simGpsData
-                        }));
-                    }
-                }, 250);
+                        if (simCurrentRoutePoint >= window.simulatedRouteCoords.length - 1) {
+                            toggleSimulatedDrive();
+                            showToast("🏁 Reached Destination!");
+                            return;
+                        }
+
+                        var heading = 0;
+                        var nextP = window.simulatedRouteCoords[Math.min(simCurrentRoutePoint + 1, window.simulatedRouteCoords.length - 1)];
+                        if (simCurrentLatLng && nextP) {
+                            var lat1 = simCurrentLatLng.lat * Math.PI / 180;
+                            var lon1 = simCurrentLatLng.lng * Math.PI / 180;
+                            var lat2 = nextP.lat * Math.PI / 180;
+                            var lon2 = nextP.lng * Math.PI / 180;
+                            var dLon = lon2 - lon1;
+                            var y = Math.sin(dLon) * Math.cos(lat2);
+                            var x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+                            var brng = Math.atan2(y, x);
+                            heading = ((brng * 180 / Math.PI) + 360) % 360;
+                        }
+
+                        var simGpsData = {
+                            vehicle_id: 'MY_CAR',
+                            lat: simCurrentLatLng.lat,
+                            lng: simCurrentLatLng.lng,
+                            heading: heading,
+                            speed: simTargetSpeed,
+                            sats: 11,
+                            status: 'SIMULATING ROUTE'
+                        };
+
+                        if (socket && socket.readyState === WebSocket.OPEN) {
+                            socket.send(JSON.stringify({
+                                action: 'sim_gps',
+                                data: simGpsData
+                            }));
+                        }
+                    }, 250);
+                } else {
+                    var centerLat = 12.8420;
+                    var centerLng = 80.1545;
+                    var radius = 0.0018;
+
+                    simTimer = setInterval(function() {
+                        simAngle += 0.04;
+                        var lat = centerLat + radius * Math.sin(simAngle);
+                        var lng = centerLng + radius * Math.cos(simAngle) * 1.3;
+                        var heading = ((simAngle + Math.PI/2) * 180 / Math.PI) % 360;
+                        
+                        var simTargetSpeed = parseFloat(document.getElementById('sim-speed-input').value) || 45.0;
+
+                        var simGpsData = {
+                            vehicle_id: 'MY_CAR',
+                            lat: lat,
+                            lng: lng,
+                            heading: heading,
+                            speed: simTargetSpeed + Math.sin(simAngle * 3) * 5,
+                            sats: 11,
+                            status: 'SIMULATING'
+                        };
+
+                        if (socket && socket.readyState === WebSocket.OPEN) {
+                            socket.send(JSON.stringify({
+                                action: 'sim_gps',
+                                data: simGpsData
+                            }));
+                        }
+                    }, 250);
+                }
             }
         }
 
@@ -1627,6 +1910,10 @@
 
         var navSource = null;
         var navDest = null;
+        window.simulatedRouteCoords = null;
+        window.simulatedRouteTotalDistance = 0;
+
+
         setupAutocomplete('source-input', 'source-list', function(latlng) { navSource = latlng; });
         setupAutocomplete('dest-input', 'dest-list', function(latlng) { navDest = latlng; });
 
@@ -1648,10 +1935,17 @@
             routingControl.setWaypoints([]);
             navSource = null;
             navDest = null;
+            window.simulatedRouteCoords = null;
+            window.simulatedRouteTotalDistance = 0;
             document.getElementById('source-input').value = '';
             document.getElementById('dest-input').value = '';
             document.getElementById('route-status').innerText = '';
+            
+            document.getElementById('route-stat-divider').style.display = 'none';
+            document.getElementById('route-stat-container').style.display = 'none';
+            document.getElementById('route-progress-bar').style.width = '0%';
         }
+
 
         function toggleNavPanel() {
             var content = document.getElementById('nav-content');
@@ -1663,6 +1957,302 @@
                 content.style.display = 'none';
                 btn.innerText = '+';
             }
+        }
+
+        // ── Tab Switcher ──────────────────────────────────────────────
+        function switchTab(name) {
+            ['drive','ambulance','crash','tools'].forEach(function(t) {
+                document.getElementById('pane-' + t).classList.remove('active');
+                document.getElementById('tab-' + t).classList.remove('active');
+            });
+            document.getElementById('pane-' + name).classList.add('active');
+            document.getElementById('tab-' + name).classList.add('active');
+        }
+
+        // ── Locate Me ─────────────────────────────────────────────────
+        function locateMe() {
+            if (!navigator.geolocation) { showToast('Geolocation not supported'); return; }
+            navigator.geolocation.getCurrentPosition(function(pos) {
+                var latlng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+                map.flyTo(latlng, 17, { animate: true, duration: 1.2 });
+                
+                // Also move the simulated car to this real GPS location
+                if (window.sendVehicle) {
+                    sendVehicle('MY_CAR', latlng, 0, 0, false, 'IDLE');
+                }
+                
+                showToast('📍 Map & vehicle moved to your real GPS location!');
+            }, function() { showToast('Could not get location'); });
+        }
+
+        function resetMap() {
+            // Stop any running scenarios
+            if (isSimulating) toggleSimulatedDrive();
+            if (isAmbScenario) toggleAmbulanceScenario();
+            if (isCrashScenario) toggleCrashScenario();
+            
+            // Remove all markers and trails except MY_CAR
+            for (var vId in vehiclesMap) {
+                if (vId === myPrimaryVehicleId || vId === 'MY_CAR') continue;
+                var v = vehiclesMap[vId];
+                if (v.marker) map.removeLayer(v.marker);
+                if (v.trail) map.removeLayer(v.trail);
+                delete vehiclesMap[vId];
+            }
+            
+            // Clear all hazards from map
+            for (var hId in activeHazardsMap) {
+                var h = activeHazardsMap[hId];
+                if (h.marker) map.removeLayer(h.marker);
+            }
+            activeHazardsMap = {};
+            
+            // Clear route
+            clearRoute();
+
+            showToast("🧹 Map cleared of all vehicles, hazards, and scenarios.");
+        }
+
+        // ── Map Scale Bar ─────────────────────────────────────────────
+        L.control.scale({ position: 'bottomleft', metric: true, imperial: false }).addTo(map);
+
+        // ── Right-click Context Menu ───────────────────────────────────
+        var ctxLatLng = null;
+        var ctxMenu = document.getElementById('map-context-menu');
+        map.on('contextmenu', function(e) {
+            ctxLatLng = e.latlng;
+            ctxMenu.style.display = 'block';
+            ctxMenu.style.left = e.originalEvent.clientX + 'px';
+            ctxMenu.style.top  = e.originalEvent.clientY + 'px';
+        });
+        document.addEventListener('click', function() { ctxMenu.style.display = 'none'; });
+        function ctxSetStart() {
+            navSource = ctxLatLng;
+            document.getElementById('source-input').value = ctxLatLng.lat.toFixed(5) + ', ' + ctxLatLng.lng.toFixed(5);
+            showToast('📍 Start point set!');
+        }
+        function ctxSetDest() {
+            navDest = ctxLatLng;
+            document.getElementById('dest-input').value = ctxLatLng.lat.toFixed(5) + ', ' + ctxLatLng.lng.toFixed(5);
+            showToast('🏁 Destination set!');
+        }
+        function ctxDropHazard() {
+            if (ctxLatLng) {
+                reportedLat = ctxLatLng.lat;
+                reportedLng = ctxLatLng.lng;
+                openCustomHazardModal();
+            }
+        }
+
+        // ── Turn-by-Turn Directions ────────────────────────────────────
+        routingControl.on('routesfound', function(e) {
+            if (!e.routes || !e.routes.length) return;
+            window.simulatedRouteCoords = e.routes[0].coordinates;
+            window.simulatedRouteTotalDistance = e.routes[0].summary.totalDistance;
+            var steps = e.routes[0].instructions || [];
+            var panel = document.getElementById('directions-panel');
+            panel.innerHTML = '';
+            if (steps.length) {
+                panel.style.display = 'block';
+                steps.forEach(function(s, i) {
+                    var div = document.createElement('div');
+                    div.className = 'dir-step';
+                    div.id = 'dir-step-' + i;
+                    var dist = s.distance > 1000 ? (s.distance/1000).toFixed(1) + ' km' : Math.round(s.distance) + ' m';
+                    div.innerHTML = '<span style="color:var(--primary);font-weight:700;min-width:24px;">' + (i+1) + '.</span><span>' + (s.text||s.type||'Continue') + ' &mdash; <strong>' + dist + '</strong></span>';
+                    panel.appendChild(div);
+                });
+            } else { panel.style.display = 'none'; }
+        });
+
+        // ── Ambulance Route Pursuit Scenario ──────────────────────────
+        var isAmbScenario = false;
+        var ambScenarioCarTimer = null;
+        var ambScenarioAmbTimer = null;
+        var ambCarRoutePoint = 0, ambCarSegDist = 0, ambCarLatLng = null, ambCarTraveled = 0;
+        var ambAmbRoutePoint = 0, ambAmbSegDist = 0, ambAmbLatLng = null;
+
+        function calcHeading(from, toCoord) {
+            var lat1 = from.lat * Math.PI/180, lon1 = from.lng * Math.PI/180;
+            var lat2 = toCoord.lat * Math.PI/180, lon2 = toCoord.lng * Math.PI/180;
+            var dLon = lon2 - lon1;
+            var y = Math.sin(dLon)*Math.cos(lat2);
+            var x = Math.cos(lat1)*Math.sin(lat2) - Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
+            return ((Math.atan2(y,x)*180/Math.PI) + 360) % 360;
+        }
+
+        function advanceAlongRoute(routePoint, segDist, latLng, speedKmh, coords) {
+            var toTravel = (speedKmh * 1000 / 3600) * 0.25;
+            while (toTravel > 0 && routePoint < coords.length - 1) {
+                var p1 = L.latLng(coords[routePoint]);
+                var p2 = L.latLng(coords[routePoint + 1]);
+                var seg = p1.distanceTo(p2);
+                var rem = seg - segDist;
+                if (toTravel >= rem) {
+                    toTravel -= rem; routePoint++; segDist = 0;
+                    latLng = L.latLng(coords[routePoint]);
+                } else {
+                    segDist += toTravel;
+                    var f = seg > 0 ? segDist / seg : 0;
+                    latLng = L.latLng(p1.lat + (p2.lat-p1.lat)*f, p1.lng + (p2.lng-p1.lng)*f);
+                    toTravel = 0;
+                }
+            }
+            return { routePoint: routePoint, segDist: segDist, latLng: latLng };
+        }
+
+        function sendVehicle(id, latlng, heading, speed, isEmergency, status) {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ action: 'sim_gps', data: {
+                    vehicle_id: id, lat: latlng.lat, lng: latlng.lng,
+                    heading: heading, speed: speed, sats: 11,
+                    is_emergency: isEmergency, vehicle_type: isEmergency ? 'emergency' : 'normal',
+                    status: status
+                }}));
+            }
+        }
+
+        function toggleAmbulanceScenario() {
+            var btn = document.getElementById('amb-launch-btn');
+            if (isAmbScenario) {
+                clearInterval(ambScenarioCarTimer);
+                clearInterval(ambScenarioAmbTimer);
+                isAmbScenario = false;
+                btn.textContent = '▶ Launch Scenario';
+                btn.classList.remove('active-scenario');
+                document.getElementById('sim-indicator').innerText = 'READY';
+                document.getElementById('sim-indicator').style.color = '#10b981';
+                return;
+            }
+
+            if (isSimulating) toggleSimulatedDrive();
+            if (isCrashScenario) toggleCrashScenario();
+
+            if (!window.simulatedRouteCoords || window.simulatedRouteCoords.length < 10) {
+                showToast('⚠️ Please calculate a route first!'); return;
+            }
+            isAmbScenario = true;
+            btn.textContent = '⏹ Stop Scenario';
+            btn.classList.add('active-scenario');
+            document.getElementById('sim-indicator').innerText = 'SCENARIO';
+            document.getElementById('sim-indicator').style.color = '#ef4444';
+
+            var coords = window.simulatedRouteCoords;
+            var carSpeed = parseFloat(document.getElementById('amb-car-speed').value) || 40;
+            var ambSpeed = parseFloat(document.getElementById('amb-amb-speed').value) || 90;
+
+            // Start ambulance ~200m behind (find start point offset back)
+            ambCarRoutePoint = 0; ambCarSegDist = 0; ambCarTraveled = 0;
+            ambCarLatLng = L.latLng(coords[0]);
+            // Place ambulance 200m behind start (just start it at position 0, offset will grow naturally)
+            ambAmbRoutePoint = 0; ambAmbSegDist = 0;
+            ambAmbLatLng = L.latLng(coords[0]);
+
+            // Give MY_CAR a 5 second head start
+            showToast('🚗 Your car is moving! Ambulance launches in 5s...');
+            ambScenarioCarTimer = setInterval(function() {
+                var r = advanceAlongRoute(ambCarRoutePoint, ambCarSegDist, ambCarLatLng, carSpeed, coords);
+                ambCarRoutePoint = r.routePoint; ambCarSegDist = r.segDist; ambCarLatLng = r.latLng;
+                ambCarTraveled += (carSpeed * 1000 / 3600) * 0.25;
+                if (ambCarRoutePoint >= coords.length - 1) { toggleAmbulanceScenario(); showToast('🏁 Scenario complete!'); return; }
+                var nextPt = coords[Math.min(ambCarRoutePoint+1, coords.length-1)];
+                sendVehicle('MY_CAR', ambCarLatLng, calcHeading(ambCarLatLng, nextPt), carSpeed, false, 'DRIVING');
+            }, 250);
+
+            setTimeout(function() {
+                if (!isAmbScenario) return;
+                showToast('🚨 Ambulance is approaching!');
+                ambScenarioAmbTimer = setInterval(function() {
+                    var r = advanceAlongRoute(ambAmbRoutePoint, ambAmbSegDist, ambAmbLatLng, ambSpeed, coords);
+                    ambAmbRoutePoint = r.routePoint; ambAmbSegDist = r.segDist; ambAmbLatLng = r.latLng;
+                    if (ambAmbRoutePoint >= coords.length - 1) return;
+                    var nextPt = coords[Math.min(ambAmbRoutePoint+1, coords.length-1)];
+                    sendVehicle('AMBULANCE_108', ambAmbLatLng, calcHeading(ambAmbLatLng, nextPt), ambSpeed, true, 'EMERGENCY_ACTIVE');
+                }, 250);
+            }, 5000);
+        }
+
+        // ── Crash Ahead Scenario ──────────────────────────────────────
+        var isCrashScenario = false;
+        var crashCarTimer = null;
+        var crashCarRoutePoint = 0, crashCarSegDist = 0, crashCarLatLng = null;
+        var crashVehicleLatLng = null;
+        var crashMarker = null;
+        var crashBannerShown = false;
+
+        function toggleCrashScenario() {
+            var btn = document.getElementById('crash-launch-btn');
+            if (isCrashScenario) {
+                clearInterval(crashCarTimer);
+                isCrashScenario = false;
+                btn.textContent = '▶ Launch Scenario';
+                btn.classList.remove('active-scenario');
+                document.getElementById('sim-indicator').innerText = 'READY';
+                document.getElementById('sim-indicator').style.color = '#10b981';
+                document.getElementById('crash-ahead-banner').style.display = 'none';
+                if (crashMarker) { map.removeLayer(crashMarker); crashMarker = null; }
+                return;
+            }
+
+            if (isSimulating) toggleSimulatedDrive();
+            if (isAmbScenario) toggleAmbulanceScenario();
+
+            if (!window.simulatedRouteCoords || window.simulatedRouteCoords.length < 20) {
+                showToast('⚠️ Please calculate a route first!'); return;
+            }
+            isCrashScenario = true;
+            crashBannerShown = false;
+            btn.textContent = '⏹ Stop Scenario';
+            btn.classList.add('active-scenario');
+            document.getElementById('sim-indicator').innerText = 'SCENARIO';
+            document.getElementById('sim-indicator').style.color = '#d97706';
+
+            var coords = window.simulatedRouteCoords;
+            var carSpeed = parseFloat(document.getElementById('crash-car-speed').value) || 50;
+
+            // Find a point ~600m ahead on the route for the crashed car
+            var dist = 0, crashIdx = 0;
+            for (var i = 0; i < coords.length - 1; i++) {
+                dist += L.latLng(coords[i]).distanceTo(L.latLng(coords[i+1]));
+                if (dist >= 600) { crashIdx = i + 1; break; }
+            }
+            if (crashIdx === 0) crashIdx = Math.floor(coords.length * 0.6);
+            crashVehicleLatLng = L.latLng(coords[crashIdx]);
+
+            // Place crashed car marker on map
+            var crashIcon = L.divIcon({
+                className: '', iconSize: [36,36], iconAnchor: [18,18],
+                html: '<div style="font-size:28px;filter:drop-shadow(0 0 8px #ef4444);">💥</div>'
+            });
+            crashMarker = L.marker(crashVehicleLatLng, { icon: crashIcon }).addTo(map)
+                .bindPopup('<b style="color:#ef4444">CRASHED VEHICLE</b><br>V2V Alert Active').openPopup();
+
+            // Broadcast crashed vehicle
+            sendVehicle('CRASHED_CAR', crashVehicleLatLng, 0, 0, false, 'CRASHED');
+
+            showToast('💥 Crashed vehicle placed 600m ahead!');
+
+            crashCarRoutePoint = 0; crashCarSegDist = 0;
+            crashCarLatLng = L.latLng(coords[0]);
+
+            crashCarTimer = setInterval(function() {
+                var r = advanceAlongRoute(crashCarRoutePoint, crashCarSegDist, crashCarLatLng, carSpeed, coords);
+                crashCarRoutePoint = r.routePoint; crashCarSegDist = r.segDist; crashCarLatLng = r.latLng;
+                if (crashCarRoutePoint >= coords.length - 1) { toggleCrashScenario(); showToast('🏁 Scenario complete!'); return; }
+                var nextPt = coords[Math.min(crashCarRoutePoint+1, coords.length-1)];
+                sendVehicle('MY_CAR', crashCarLatLng, calcHeading(crashCarLatLng, nextPt), carSpeed, false, 'DRIVING');
+
+                var distToCrash = crashCarLatLng.distanceTo(crashVehicleLatLng);
+                var banner = document.getElementById('crash-ahead-banner');
+                if (distToCrash < 200) {
+                    banner.style.display = 'flex';
+                    document.getElementById('crash-banner-desc').innerText = 'Crashed vehicle ' + Math.round(distToCrash) + 'm ahead! Brake now!';
+                    if (!crashBannerShown) { showToast('⚠️ V2V ALERT: Collision 200m ahead!'); crashBannerShown = true; }
+                } else {
+                    banner.style.display = 'none';
+                    crashBannerShown = false;
+                }
+            }, 250);
         }
     </script>
 </body>
